@@ -1,15 +1,33 @@
-import "@testing-library/jest-dom";
-import "whatwg-fetch";
+require("../src/test/utils/polyfills");
 
-const { TextEncoder, TextDecoder } = require("util");
+require("@testing-library/jest-dom");
 
-global.TextEncoder = TextEncoder;
-global.TextDecoder = TextDecoder;
+require("whatwg-fetch");
 
-Object.defineProperty(global, "crypto", {
-    value: {
-        randomUUID: jest.fn(
-            () => "00000000-0000-4000-8000-000000000000"
-        )
-    }
+Object.defineProperty(globalThis, "crypto", {
+  configurable: true,
+  value: {
+    ...(globalThis.crypto || {}),
+    randomUUID: jest.fn(
+      () => "00000000-0000-4000-8000-000000000000"
+    ),
+  },
+});
+
+// 5. Import MSW AFTER polyfills
+const { server } = require("../src/test/mocks/server");
+
+// 6. MSW lifecycle
+beforeAll(() => {
+  server.listen({
+    onUnhandledRequest: "error",
+  });
+});
+
+afterEach(() => {
+  server.resetHandlers();
+});
+
+afterAll(() => {
+  server.close();
 });

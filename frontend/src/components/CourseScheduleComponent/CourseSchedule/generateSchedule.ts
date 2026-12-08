@@ -82,19 +82,41 @@ export const generateScheduleRows = async ({
 
         let apiMessage = "";
 
-        try {
-            const maybeKyError = error as {
-                response?: {
-                    json: () => Promise<{ error?: string }>;
-                };
+        if (error && typeof error === "object") {
+            const kyError = error as {
+                data?: unknown;
+                response?: Response;
             };
 
-            if (maybeKyError.response) {
-                const body = await maybeKyError.response.json();
-                apiMessage = body?.error ?? "";
+            // Prefer the already-parsed response from ky.
+            if (
+                kyError.data &&
+                typeof kyError.data === "object" &&
+                "error" in kyError.data &&
+                typeof kyError.data.error === "string"
+            ) {
+                apiMessage = kyError.data.error;
             }
-        } catch {
-            apiMessage = "";
+
+            // Fallback for ky versions that don't populate data.
+            if (!apiMessage && kyError.response) {
+                try {
+                    const body = await kyError.response
+                        .clone()
+                        .json();
+
+                    if (
+                        body &&
+                        typeof body === "object" &&
+                        "error" in body &&
+                        typeof body.error === "string"
+                    ) {
+                        apiMessage = body.error;
+                    }
+                } catch {
+                    // The response body may already be consumed.
+                }
+            }
         }
 
         return {
